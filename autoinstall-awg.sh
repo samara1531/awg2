@@ -1,8 +1,9 @@
-
+```sh
 #!/bin/sh
 # AWG auto installer (BusyBox / ash compatible)
 # Работает с SNAPSHOT, строго берёт текущий tag
-# unzip устанавливается автоматически при необходимости
+# unzip устанавливается автоматически
+# Download: curl first, wget fallback
 
 set -e
 
@@ -16,6 +17,33 @@ trap 'exit 1' HUP INT TERM
 
 mkdir -p "$TMP"
 cd "$TMP" || exit 1
+
+# --- универсальная загрузка curl / wget ---
+download_file() {
+    URL="$1"
+    OUTPUT="$2"
+
+    if command -v curl >/dev/null 2>&1; then
+        echo "[*] Downloading via curl..."
+        if curl -fsSL "$URL" -o "$OUTPUT"; then
+            return 0
+        fi
+        echo "⚠ curl failed, trying wget..."
+    else
+        echo "[*] curl not found, using wget..."
+    fi
+
+    if command -v wget >/dev/null 2>&1; then
+        echo "[*] Downloading via wget..."
+        if wget -qO "$OUTPUT" "$URL"; then
+            return 0
+        fi
+    fi
+
+    rm -f "$OUTPUT"
+    echo "❌ Download failed: $URL"
+    return 1
+}
 
 echo "[*] Detecting OpenWrt..."
 
@@ -71,13 +99,9 @@ fi
 
 # --- fetch releases ---
 echo "[*] Fetching releases info..."
-wget -qO releases.json "$API" || {
-    echo "❌ Failed to fetch releases"
-    exit 1
-}
+download_file "$API" releases.json || exit 1
 
 # --- find ZIP strictly by release + target ---
-
 echo "[*] Searching matching build..."
 
 ZIP_URL=""
@@ -122,10 +146,7 @@ echo "    $ZIP_URL"
 
 # --- download ---
 echo "[*] Downloading..."
-wget -qO awg.zip "$ZIP_URL" || {
-    echo "❌ ZIP download failed"
-    exit 1
-}
+download_file "$ZIP_URL" awg.zip || exit 1
 
 # --- unpack ---
 unzip -o awg.zip >/dev/null || {
@@ -189,3 +210,4 @@ if [ "$INST_KMOD" -eq 1 ] &&
     echo "⚠ Reboot required to apply changes"
     echo "⚠ Для применения изменений требуется перезагрузка роутера"
 fi
+```
