@@ -27,7 +27,7 @@
 ```sh
 wget -qO- "https://raw.githubusercontent.com/samara1531/awg2/main/autoinstall-awg.sh" | sh
 ```
-Если выдает ошибку, попробуйте установить пакет **curl** и скачать через него. (вместо штатного wget).
+Если выдает ошибку, попробуйте установить пакет **curl** и скачать через него. (либо попробуйте установить **wget-ssl** ).
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/samara1531/awg2/main/autoinstall-awg.sh" | sh
 ```
