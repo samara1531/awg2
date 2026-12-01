@@ -23,7 +23,7 @@
 -----------------------
 ### Автоустановка AWG (если есть пакеты под вашу версию WRT)
 
- **Для OpenWrt 23.05.6 – 25.12.x**
+ **Для OpenWrt 23.05.6 и выше**
 ```sh
 wget -qO- "https://raw.githubusercontent.com/samara1531/awg2/main/autoinstall-awg.sh" | sh
 ```
