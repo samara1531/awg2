@@ -209,4 +209,3 @@ if [ "$INST_KMOD" -eq 1 ] &&
     echo "⚠ Reboot required to apply changes"
     echo "⚠ Для применения изменений требуется перезагрузка роутера"
 fi
-```
