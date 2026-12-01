@@ -27,6 +27,11 @@
 ```sh
 wget -qO- "https://raw.githubusercontent.com/samara1531/awg2/main/autoinstall-awg.sh" | sh
 ```
+Если выдает ошибку скачивания .zip пакета, попробуйте установить пакет **curl** и скачать через него. (вместо штатного wget).
+```sh
+curl -fsSL "https://raw.githubusercontent.com/samara1531/awg2/main/autoinstall-awg.sh" | sh
+```
+
 **Вариант с AWG-GO**
 ```sh
 wget -qO- "https://raw.githubusercontent.com/samara1531/awg2/main/autoinstall-GO.sh" | sh
