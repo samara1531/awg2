@@ -1,4 +1,3 @@
-```sh
 #!/bin/sh
 # AWG auto installer (BusyBox / ash compatible)
 # Работает с SNAPSHOT, строго берёт текущий tag
