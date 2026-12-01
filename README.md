@@ -45,7 +45,9 @@ wget -qO- "https://raw.githubusercontent.com/samara1531/awg2/main/autoinstall-GO
   - и ставить пакеты командой `apk add --allow-untrusted /tmp/название_файла.apk`
   - порядок установки: kmod - tools - luci
   - Либо дать разрешение на установку пакетов и установить их через вэб менеджер:
-  - `sed -i 's/action="add"/action="add --allow-untrusted"/' /usr/libexec/package-manager-call`
+```sh
+sed -i 's/action="add"/action="add --allow-untrusted"/' /usr/libexec/package-manager-call
+```
 ---------------
 + С версии wrt 25.12.5 и выше, добавлена опция "Основной интерфейс" (tunlink).
   - но без настройки маршрутов, трафик этого интерфейса не пойдет в выбранный интерфейс.
