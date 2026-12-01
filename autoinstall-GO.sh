@@ -1,14 +1,14 @@
-
 #!/bin/sh
 # AWG-Go auto installer (BusyBox / ash compatible)
 # Работает с SNAPSHOT, строго берёт текущий tag
-# unzip устанавливается автоматически при необходимости
+# unzip устанавливается автоматически
+# Download: curl first, wget fallback
 
 set -e
 
 REPO="samara1531/awg2"
 API="https://api.github.com/repos/$REPO/releases?per_page=100"
-TMP="/tmp/awg"
+TMP="/tmp/awg-go-install"
 
 # --- cleanup при любом завершении ---
 trap 'rm -rf "$TMP"' EXIT
@@ -16,6 +16,36 @@ trap 'exit 1' HUP INT TERM
 
 mkdir -p "$TMP"
 cd "$TMP" || exit 1
+
+# --- универсальная загрузка curl / wget ---
+download_file() {
+    URL="$1"
+    OUTPUT="$2"
+
+    rm -f "$OUTPUT"
+
+    if command -v curl >/dev/null 2>&1; then
+        echo "[*] Trying curl..."
+        if curl -fsSL "$URL" -o "$OUTPUT"; then
+            return 0
+        fi
+        echo "[!] curl failed, trying wget..."
+        rm -f "$OUTPUT"
+    else
+        echo "[*] curl not found, using wget..."
+    fi
+
+    if command -v wget >/dev/null 2>&1; then
+        echo "[*] Trying wget..."
+        if wget -qO "$OUTPUT" "$URL"; then
+            return 0
+        fi
+    fi
+
+    rm -f "$OUTPUT"
+    echo "[ERROR] Download failed: $URL"
+    return 1
+}
 
 echo "[*] Detecting OpenWrt..."
 
@@ -35,9 +65,11 @@ if command -v opkg >/dev/null 2>&1; then
 elif command -v apk >/dev/null 2>&1; then
     PM="apk"
 else
-    echo "❌ No package manager found"
+    echo "[ERROR] No package manager found"
     exit 1
 fi
+
+echo "[*] Package manager: $PM"
 
 # --- install unzip if missing ---
 INDEX_UPDATED=0
@@ -46,23 +78,23 @@ if ! command -v unzip >/dev/null 2>&1; then
     echo "[*] unzip not found, installing..."
 
     if [ "$PM" = "opkg" ]; then
-        opkg update || echo "⚠ Failed to update opkg lists, continuing..."
+        opkg update || echo "[!] Failed to update opkg lists, continuing..."
         INDEX_UPDATED=1
         opkg install unzip || {
-            echo "❌ Failed to install unzip"
+            echo "[ERROR] Failed to install unzip"
             exit 1
         }
     else
-        apk update || echo "⚠ Failed to update apk lists, continuing..."
+        apk update || echo "[!] Failed to update apk lists, continuing..."
         INDEX_UPDATED=1
         apk add unzip || {
-            echo "❌ Failed to install unzip"
+            echo "[ERROR] Failed to install unzip"
             exit 1
         }
     fi
 
     if ! command -v unzip >/dev/null 2>&1; then
-        echo "❌ unzip installation failed"
+        echo "[ERROR] unzip installation failed"
         exit 1
     fi
 
@@ -71,27 +103,22 @@ fi
 
 # --- fetch releases ---
 echo "[*] Fetching releases info..."
-wget -qO releases.json "$API" || {
-    echo "❌ Failed to fetch releases"
-    exit 1
-}
+download_file "$API" releases.json || exit 1
 
 # --- find ZIP strictly by release + target ---
 echo "[*] Searching matching build..."
 
-ZIP_URL="$(cat releases.json \
- | tr ',' '\n' \
- | grep browser_download_url \
- | grep "/download/$REL/" \
- | grep "$TARGET_DASH" \
- | grep '.zip' \
- | head -n1 \
- | cut -d'"' -f4)"
+ZIP_URL="$(grep 'browser_download_url' releases.json |
+    grep -F "/download/$REL/" |
+    grep -F "$TARGET_DASH" |
+    grep '\.zip"' |
+    head -n 1 |
+    cut -d '"' -f 4)"
 
 if [ -z "$ZIP_URL" ]; then
-    echo "❌ No matching build for:"
-    echo "   release: $REL"
-    echo "   target : $TARGET_DASH"
+    echo "[ERROR] No matching build for:"
+    echo "    release: $REL"
+    echo "    target : $TARGET_DASH"
     exit 1
 fi
 
@@ -100,25 +127,23 @@ echo "    $ZIP_URL"
 
 # --- download ---
 echo "[*] Downloading..."
-wget -qO awg.zip "$ZIP_URL" || {
-    echo "❌ ZIP download failed"
-    exit 1
-}
+download_file "$ZIP_URL" awg.zip || exit 1
 
 # --- unpack ---
+echo "[*] Extracting archive..."
 unzip -o awg.zip >/dev/null || {
-    echo "❌ ZIP extraction failed"
+    echo "[ERROR] ZIP extraction failed"
     exit 1
 }
 
-# --- обновляем индексы репозиториев ---
+# --- update package indexes ---
 if [ "$INDEX_UPDATED" -eq 0 ]; then
     if [ "$PM" = "opkg" ]; then
         echo "[*] Updating opkg package lists..."
-        opkg update || echo "⚠ Failed to update opkg lists, continuing..."
+        opkg update || echo "[!] Failed to update opkg lists, continuing..."
     else
         echo "[*] Updating apk package lists..."
-        apk update || echo "⚠ Failed to update apk lists, continuing..."
+        apk update || echo "[!] Failed to update apk lists, continuing..."
     fi
 fi
 
@@ -128,42 +153,69 @@ INST_GO=0
 INST_TOOLS=0
 INST_LUCI=0
 
-for pkg in \
-    amneziawg-go \
-    amneziawg-tools \
-    luci-proto-amneziawg \
-    luci-i18n-amneziawg-ru
-do
-    # рекурсивный поиск файла в любой подпапке awgrelease
-    FILE="$(find "$TMP" -type f -path "*/awgrelease/*" \( -name "${pkg}_*" -o -name "${pkg}-*" \) | head -n1)"
+# --- install package function ---
+install_package() {
+    PKG="$1"
+
+    FILE="$(find "$TMP" -type f \
+        -path "*/awgrelease/*" \
+        \( -name "${PKG}_*" -o -name "${PKG}-*" \) |
+        head -n 1)"
 
     if [ -z "$FILE" ]; then
-        echo "⚠ $pkg not found"
-        continue
+        echo "[!] Package not found: $PKG"
+        return 1
     fi
 
-    echo "[+] Installing $FILE"
+    echo "[*] Installing $PKG"
+    echo "    $FILE"
 
     if [ "$PM" = "opkg" ]; then
-        opkg install "$FILE" || true
+        opkg install "$FILE" || {
+            echo "[ERROR] Installation failed: $PKG"
+            return 1
+        }
     else
-        apk add --allow-untrusted "$FILE" || true
+        apk add --allow-untrusted "$FILE" || {
+            echo "[ERROR] Installation failed: $PKG"
+            return 1
+        }
     fi
 
-    case "$pkg" in
-        amneziawg-go) INST_GO=1 ;;
-        amneziawg-tools) INST_TOOLS=1 ;;
-        luci-proto-amneziawg) INST_LUCI=1 ;;
+    case "$PKG" in
+        amneziawg-go)
+            INST_GO=1
+            ;;
+        amneziawg-tools)
+            INST_TOOLS=1
+            ;;
+        luci-proto-amneziawg)
+            INST_LUCI=1
+            ;;
     esac
-done
 
+    return 0
+}
+
+# --- install packages ---
+install_package amneziawg-go || exit 1
+install_package amneziawg-tools || exit 1
+install_package luci-proto-amneziawg || exit 1
+
+# Russian translation is optional
+install_package luci-i18n-amneziawg-ru || 
+    echo "[!] Russian translation not installed"
+
+# --- finish ---
 echo
-echo "✅ AWG-Go installation finished"
+echo "=================================="
+echo "[+] AWG-Go installation finished"
+echo "=================================="
 
 if [ "$INST_GO" -eq 1 ] &&
    [ "$INST_TOOLS" -eq 1 ] &&
    [ "$INST_LUCI" -eq 1 ]; then
     echo
-    echo "⚠ Reboot required to apply changes"
-    echo "⚠ Для применения изменений требуется перезагрузка роутера"
+    echo "[!] Reboot required to apply changes"
+    echo "[!] Для применения изменений требуется перезагрузка роутера"
 fi
