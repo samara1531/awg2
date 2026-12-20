@@ -1,4 +1,4 @@
-name: Push-Multi-Target Build AmneziaWG
+name: Manual-Push-Multi-Target Build AmneziaWG
 on:
   workflow_dispatch:
     inputs:
