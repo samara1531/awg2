@@ -90,7 +90,7 @@ jobs:
   build-awg:
     needs: sync-releases
     if: needs.sync-releases.outputs.can_build == 'true'
-    uses: ./.github/workflows/Multi-Target Build AmneziaWG.yml
+    uses: ./.github/workflows/Auto-Multi-Target Build AmneziaWG.yml
     with:
       openwrt_version: ${{ needs.sync-releases.outputs.release_tag }}
       amneziawg_version: main
