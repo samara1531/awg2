@@ -1,4 +1,4 @@
-name: Multi-Target Build AmneziaWG
+name: Auto-Multi-Target Build AmneziaWG
 
 on:
   workflow_call:
