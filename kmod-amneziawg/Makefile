@@ -27,6 +27,7 @@ define KernelPackage/amneziawg
 		+kmod-udptunnel4 \
 		+kmod-udptunnel6 \
 		+kmod-crypto-kpp \
+		+kmod-crypto-lib-chacha20 \
 		+kmod-crypto-lib-chacha20poly1305 \
 		+kmod-crypto-lib-curve25519
 endef
