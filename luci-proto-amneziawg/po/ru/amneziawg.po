@@ -43,10 +43,10 @@ msgid "Further information about AmneziaWG interfaces and peers at %s."
 msgstr "Подробнее об интерфейсах и узлах AmneziaWG см. на сайте %s."
 
 msgid "Watchdog"
-msgstr "Проверка адресов узлов"
+msgstr "Автообновление IP-адреса пиров"
 
 msgid "Optional. Periodically checks peer domain names and automatically updates their endpoints when the resolved IP addresses change."
-msgstr "Периодически проверяет доменные имена узлов и автоматически обновляет их IP-адреса при изменении записей DNS."
+msgstr "Необязательно. Периодически проверяет доменные имена пиров (Endpoint) и автоматически обновляет их IP-адреса при изменении записей DNS."
 
 msgid "Watchdog Interval"
 msgstr "Интервал проверки"
@@ -295,3 +295,8 @@ msgid ""
 msgstr ""
 "AmneziaWG 3.1. Прекращает отправку ответных cookie-сообщений WireGuard, убирая "
 "характерный тип пакетов. Предполагается включение на обеих сторонах туннеля."
+
+msgid ""
+"Optional. Create the host routes to peers via this interface. If empty, the interface with the most specific route to the peer endpoint is used, usually the WAN. It must have a route for the address family of the peer endpoints."
+msgstr ""
+"Опционально. Укажите интерфейс через который подключаться к серверу пира (Peer). Если не указан, интерфейс определяется автоматически (обычно WAN). Для адреса сервера пира должен существовать маршрут через выбранный интерфейс."
